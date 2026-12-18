@@ -97,6 +97,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
+import dev.chrisbanes.haze.materials.CupertinoMaterials
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import io.github.g4mless.soyo.browser.UrlNormalizer
 
 private const val DESKTOP_UA =
@@ -107,9 +112,10 @@ private const val DESKTOP_UA =
  * v0.1 shell: one tab, an empty start page, and the Safari-style compact
  * floating bar (expanded / minimized / editing states).
  *
- * The bar material is a translucent "frosted" tint for now. Real backdrop
- * blur over the WebView is a separate spike; the layout must not depend on it.
+ * The bar material is Haze backdrop blur (Cupertino thin) over the WebView,
+ * with the style's tint as fallback if capture fails on a device.
  */
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun BrowserScreen(incomingUrl: String?) {
     val context = LocalContext.current
@@ -301,8 +307,12 @@ fun BrowserScreen(incomingUrl: String?) {
         }
     }
 
-    val glassColor = if (darkTheme) Color(0xD92A2E2C) else Color(0xD9FFFFFF)
     val glassContentColor = if (darkTheme) Color.White else Color(0xFF1A1C1B)
+    // Real backdrop blur via Haze (Cupertino thin material). The WebView is
+    // the haze source; if capture fails on a device the tinted style still
+    // renders as a translucent scrim.
+    val hazeState = remember { HazeState() }
+    val glassStyle = CupertinoMaterials.thin()
 
     // Content stays clear of the status/navigation bars, so the system bar
     // icons sit on the theme background and keep readable contrast.
@@ -317,11 +327,22 @@ fun BrowserScreen(incomingUrl: String?) {
     val glassBorder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val loading = progress in 1..99
     val barWidthFraction by animateFloatAsState(
-        targetValue = if (minimized && !editing) 0.58f else 1f,
+        targetValue = if (minimized && !editing) 0.44f else 1f,
         label = "barWidth"
     )
+    // Reserve space below the web viewport so page content (e.g. a site's
+    // own bottom nav) is never hidden under the floating bar. The reserve
+    // shrinks with the minimized pill, like Safari reclaiming the viewport.
+    val webBottomInset by animateDpAsState(
+        targetValue = if (minimized && !editing) 46.dp else 74.dp,
+        label = "webBottomInset"
+    )
+    val barBottomPadding by animateDpAsState(
+        targetValue = if (minimized && !editing) 8.dp else 12.dp,
+        label = "barBottomPadding"
+    )
     val barHeight by animateDpAsState(
-        targetValue = if (minimized && !editing) 40.dp else 50.dp,
+        targetValue = if (minimized && !editing) 34.dp else 50.dp,
         label = "barHeight"
     )
 
@@ -336,6 +357,8 @@ fun BrowserScreen(incomingUrl: String?) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .padding(bottom = webBottomInset)
+                .haze(hazeState)
         )
 
         // Empty start page: nothing but the bar. No favorites, no history on screen.
@@ -347,7 +370,7 @@ fun BrowserScreen(incomingUrl: String?) {
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp)
-                .padding(bottom = 12.dp),
+                .padding(bottom = barBottomPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (loading) {
@@ -376,11 +399,13 @@ fun BrowserScreen(incomingUrl: String?) {
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = glassColor,
+                        color = Color.Transparent,
                         contentColor = glassContentColor,
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxHeight()
+                            .clip(CircleShape)
+                            .hazeChild(hazeState, glassStyle)
                             .border(1.dp, glassBorder, CircleShape)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -409,13 +434,15 @@ fun BrowserScreen(incomingUrl: String?) {
                 // Address pill
                 Surface(
                     shape = CircleShape,
-                    color = glassColor,
+                    color = Color.Transparent,
                     contentColor = glassContentColor,
                     shadowElevation = 0.dp,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .border(1.dp, glassBorder, CircleShape)
+                        .clip(CircleShape)
+                            .hazeChild(hazeState, glassStyle)
+                            .border(1.dp, glassBorder, CircleShape)
                         .clickable(enabled = !editing) {
                             if (minimized) {
                                 minimized = false
@@ -487,7 +514,7 @@ fun BrowserScreen(incomingUrl: String?) {
                                 text = displayHost(currentUrl),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = if (minimized) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                                 color = if (currentUrl.isEmpty()) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 } else {
@@ -522,12 +549,14 @@ fun BrowserScreen(incomingUrl: String?) {
                     Box {
                         Surface(
                             shape = CircleShape,
-                            color = glassColor,
+                            color = Color.Transparent,
                             contentColor = glassContentColor,
                             shadowElevation = 0.dp,
                             modifier = Modifier
                                 .size(50.dp)
-                                .border(1.dp, glassBorder, CircleShape)
+                                .clip(CircleShape)
+                            .hazeChild(hazeState, glassStyle)
+                            .border(1.dp, glassBorder, CircleShape)
                         ) {
                             IconButton(
                                 onClick = { menuOpen = true },
