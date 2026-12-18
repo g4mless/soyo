@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wind swirl: three breeze strokes curling into a spiral. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#1E7A6B"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M22,42 L62,42 a10,10 0 1,0 -10,-10" />
+    <path
+        android:strokeColor="#2E9E8B"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M16,56 L74,56 a11,11 0 1,1 -11,11" />
+    <path
+        android:strokeColor="#57B8A2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M26,70 L54,70 a8,8 0 1,0 -8,-8" />
+</vector>
