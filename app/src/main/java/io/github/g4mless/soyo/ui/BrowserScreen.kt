@@ -1,5 +1,6 @@
 package io.github.g4mless.soyo.ui
 
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,11 +57,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
@@ -70,9 +68,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +85,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -97,6 +96,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import io.github.g4mless.soyo.browser.UrlNormalizer
 
 private const val DESKTOP_UA =
@@ -302,6 +302,18 @@ fun BrowserScreen(incomingUrl: String?) {
     }
 
     val glassColor = if (darkTheme) Color(0xD92A2E2C) else Color(0xD9FFFFFF)
+    val glassContentColor = if (darkTheme) Color.White else Color(0xFF1A1C1B)
+
+    // Content stays clear of the status/navigation bars, so the system bar
+    // icons sit on the theme background and keep readable contrast.
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as Activity).window
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
     val glassBorder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val loading = progress in 1..99
     val barWidthFraction by animateFloatAsState(
@@ -318,7 +330,13 @@ fun BrowserScreen(incomingUrl: String?) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        )
 
         // Empty start page: nothing but the bar. No favorites, no history on screen.
 
@@ -359,7 +377,8 @@ fun BrowserScreen(incomingUrl: String?) {
                     Surface(
                         shape = CircleShape,
                         color = glassColor,
-                        shadowElevation = 8.dp,
+                        contentColor = glassContentColor,
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxHeight()
                             .border(1.dp, glassBorder, CircleShape)
@@ -391,7 +410,8 @@ fun BrowserScreen(incomingUrl: String?) {
                 Surface(
                     shape = CircleShape,
                     color = glassColor,
-                    shadowElevation = 8.dp,
+                    contentColor = glassContentColor,
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -493,14 +513,6 @@ fun BrowserScreen(incomingUrl: String?) {
                     }
                 }
 
-                if (editing) {
-                    TextButton(onClick = {
-                        editing = false
-                        keyboard?.hide()
-                    }) {
-                        Text("Cancel")
-                    }
-                }
 
                 AnimatedVisibility(
                     visible = !editing && !minimized,
@@ -511,7 +523,8 @@ fun BrowserScreen(incomingUrl: String?) {
                         Surface(
                             shape = CircleShape,
                             color = glassColor,
-                            shadowElevation = 8.dp,
+                            contentColor = glassContentColor,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .size(50.dp)
                                 .border(1.dp, glassBorder, CircleShape)
@@ -520,7 +533,7 @@ fun BrowserScreen(incomingUrl: String?) {
                                 onClick = { menuOpen = true },
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                Icon(Icons.Filled.MoreHoriz, contentDescription = "Page menu")
+                                Text("•••", style = MaterialTheme.typography.titleMedium, color = glassContentColor)
                             }
                         }
                         DropdownMenu(
@@ -551,7 +564,6 @@ fun BrowserScreen(incomingUrl: String?) {
                             )
                             DropdownMenuItem(
                                 text = { Text("Copy link") },
-                                leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                                 enabled = currentUrl.isNotEmpty(),
                                 onClick = {
                                     menuOpen = false
@@ -562,13 +574,6 @@ fun BrowserScreen(incomingUrl: String?) {
                             DropdownMenuItem(
                                 text = {
                                     Text(if (desktopMode) "Mobile site" else "Desktop site")
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        if (desktopMode) Icons.Filled.PhoneAndroid
-                                        else Icons.Filled.DesktopWindows,
-                                        contentDescription = null
-                                    )
                                 },
                                 onClick = {
                                     menuOpen = false
