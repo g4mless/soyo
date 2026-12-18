@@ -1,7 +1,6 @@
 package io.github.g4mless.soyo.browser
 
 import java.net.URI
-import java.net.URLEncoder
 
 /**
  * Turns whatever the user typed in the address pill into a loadable URL.
@@ -15,7 +14,7 @@ object UrlNormalizer {
         "igshid", "twclid", "yclid", "_hsenc", "_hsmi", "vero_id"
     )
 
-    fun normalize(input: String): String {
+    fun normalize(input: String, engine: String = "DuckDuckGo"): String {
         val text = input.trim()
         if (text.isEmpty()) return "about:blank"
 
@@ -25,8 +24,7 @@ object UrlNormalizer {
             (text.contains('.') || text.startsWith("localhost"))
 
         if (!looksLikeHost) {
-            val query = URLEncoder.encode(text, Charsets.UTF_8.name())
-            return "https://duckduckgo.com/?q=$query"
+            return SearchEngines.url(engine, text)
         }
 
         val withScheme = if (text.contains("://")) text else "https://$text"
