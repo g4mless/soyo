@@ -97,11 +97,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
-import dev.chrisbanes.haze.materials.CupertinoMaterials
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import io.github.g4mless.soyo.browser.UrlNormalizer
 
 private const val DESKTOP_UA =
@@ -112,10 +107,9 @@ private const val DESKTOP_UA =
  * v0.1 shell: one tab, an empty start page, and the Safari-style compact
  * floating bar (expanded / minimized / editing states).
  *
- * The bar material is Haze backdrop blur (Cupertino thin) over the WebView,
- * with the style's tint as fallback if capture fails on a device.
+ * The bar material is a translucent frosted tint; capture-based backdrop
+ * blur over the WebView flashes on device (Haze spike, v0.1.2).
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun BrowserScreen(incomingUrl: String?) {
     val context = LocalContext.current
@@ -308,11 +302,11 @@ fun BrowserScreen(incomingUrl: String?) {
     }
 
     val glassContentColor = if (darkTheme) Color.White else Color(0xFF1A1C1B)
-    // Real backdrop blur via Haze (Cupertino thin material). The WebView is
-    // the haze source; if capture fails on a device the tinted style still
-    // renders as a translucent scrim.
-    val hazeState = remember { HazeState() }
-    val glassStyle = CupertinoMaterials.thin()
+    // Frosted material = translucent tint. Real backdrop blur (Haze) was
+    // spiked in v0.1.2 and made the WebView flash on device, because Haze
+    // records the platform view into a graphics layer. Do not re-add a
+    // capture-based blur over the WebView without a device spike.
+    val glassColor = if (darkTheme) Color(0xE62A2E2C) else Color(0xE6FFFFFF)
 
     // Content stays clear of the status/navigation bars, so the system bar
     // icons sit on the theme background and keep readable contrast.
@@ -358,7 +352,6 @@ fun BrowserScreen(incomingUrl: String?) {
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = webBottomInset)
-                .haze(hazeState)
         )
 
         // Empty start page: nothing but the bar. No favorites, no history on screen.
@@ -399,13 +392,12 @@ fun BrowserScreen(incomingUrl: String?) {
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color.Transparent,
+                        color = glassColor,
                         contentColor = glassContentColor,
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .hazeChild(hazeState, glassStyle)
                             .border(1.dp, glassBorder, CircleShape)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -434,14 +426,13 @@ fun BrowserScreen(incomingUrl: String?) {
                 // Address pill
                 Surface(
                     shape = CircleShape,
-                    color = Color.Transparent,
+                    color = glassColor,
                     contentColor = glassContentColor,
                     shadowElevation = 0.dp,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                            .hazeChild(hazeState, glassStyle)
                             .border(1.dp, glassBorder, CircleShape)
                         .clickable(enabled = !editing) {
                             if (minimized) {
@@ -549,13 +540,12 @@ fun BrowserScreen(incomingUrl: String?) {
                     Box {
                         Surface(
                             shape = CircleShape,
-                            color = Color.Transparent,
+                            color = glassColor,
                             contentColor = glassContentColor,
                             shadowElevation = 0.dp,
                             modifier = Modifier
                                 .size(50.dp)
                                 .clip(CircleShape)
-                            .hazeChild(hazeState, glassStyle)
                             .border(1.dp, glassBorder, CircleShape)
                         ) {
                             IconButton(
